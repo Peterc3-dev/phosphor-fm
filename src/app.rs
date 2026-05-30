@@ -152,3 +152,76 @@ impl App {
         self.set_status(String::new());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> App {
+        // Use the system temp dir as a stable, readable start path.
+        App::new(std::env::temp_dir())
+    }
+
+    #[test]
+    fn starts_on_left_in_normal_mode() {
+        let a = app();
+        assert_eq!(a.active, ActivePane::Left);
+        assert_eq!(a.input_mode, InputMode::Normal);
+        assert_eq!(a.right_mode, RightMode::Directory);
+        assert!(!a.should_quit);
+    }
+
+    #[test]
+    fn toggle_pane_switches_when_right_is_directory() {
+        let mut a = app();
+        a.toggle_pane();
+        assert_eq!(a.active, ActivePane::Right);
+        a.toggle_pane();
+        assert_eq!(a.active, ActivePane::Left);
+    }
+
+    #[test]
+    fn toggle_pane_noop_in_preview_mode() {
+        let mut a = app();
+        a.right_mode = RightMode::Preview;
+        a.toggle_pane();
+        // Active pane must not change while previewing.
+        assert_eq!(a.active, ActivePane::Left);
+    }
+
+    #[test]
+    fn toggle_preview_forces_left_active() {
+        let mut a = app();
+        a.active = ActivePane::Right;
+        a.toggle_preview();
+        assert_eq!(a.right_mode, RightMode::Preview);
+        assert_eq!(a.active, ActivePane::Left);
+        a.toggle_preview();
+        assert_eq!(a.right_mode, RightMode::Directory);
+    }
+
+    #[test]
+    fn input_lifecycle_search_then_cancel() {
+        let mut a = app();
+        a.start_search();
+        assert_eq!(a.input_mode, InputMode::Search);
+        a.input_buffer.push_str("foo");
+        a.cancel_input();
+        assert_eq!(a.input_mode, InputMode::Normal);
+        assert!(a.input_buffer.is_empty());
+    }
+
+    #[test]
+    fn start_new_file_and_dir_clear_buffer() {
+        let mut a = app();
+        a.input_buffer.push_str("leftover");
+        a.start_new_file();
+        assert_eq!(a.input_mode, InputMode::NewFile);
+        assert!(a.input_buffer.is_empty());
+
+        a.input_buffer.push_str("leftover");
+        a.start_new_dir();
+        assert_eq!(a.input_mode, InputMode::NewDir);
+        assert!(a.input_buffer.is_empty());
+    }
+}

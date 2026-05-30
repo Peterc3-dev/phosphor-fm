@@ -29,7 +29,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(1), // title bar
-            Constraint::Min(5),   // panes
+            Constraint::Min(5),    // panes
             Constraint::Length(2), // info bar
             Constraint::Length(1), // status / input
         ])
@@ -163,10 +163,7 @@ fn draw_file_pane(f: &mut Frame, pane: &mut Pane, area: Rect, active: bool, labe
         let date_str = entry.format_modified();
 
         let line = Line::from(vec![
-            Span::styled(
-                sel_marker.to_string(),
-                Style::default().fg(GREEN).bg(bg),
-            ),
+            Span::styled(sel_marker.to_string(), Style::default().fg(GREEN).bg(bg)),
             Span::styled(
                 indicator.to_string(),
                 Style::default().fg(name_color).bg(bg),
@@ -332,14 +329,8 @@ fn draw_status_bar(f: &mut Frame, app: &App, area: Rect) {
                     .bg(BG)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(
-                &app.input_buffer,
-                Style::default().fg(BRIGHT_GREEN).bg(BG),
-            ),
-            Span::styled(
-                "\u{2588}",
-                Style::default().fg(GREEN).bg(BG),
-            ),
+            Span::styled(&app.input_buffer, Style::default().fg(BRIGHT_GREEN).bg(BG)),
+            Span::styled("\u{2588}", Style::default().fg(GREEN).bg(BG)),
         ]),
         InputMode::GoPath => Line::from(vec![
             Span::styled(
@@ -349,14 +340,8 @@ fn draw_status_bar(f: &mut Frame, app: &App, area: Rect) {
                     .bg(BG)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(
-                &app.input_buffer,
-                Style::default().fg(BRIGHT_GREEN).bg(BG),
-            ),
-            Span::styled(
-                "\u{2588}",
-                Style::default().fg(GREEN).bg(BG),
-            ),
+            Span::styled(&app.input_buffer, Style::default().fg(BRIGHT_GREEN).bg(BG)),
+            Span::styled("\u{2588}", Style::default().fg(GREEN).bg(BG)),
         ]),
         InputMode::Rename => Line::from(vec![
             Span::styled(
@@ -366,14 +351,8 @@ fn draw_status_bar(f: &mut Frame, app: &App, area: Rect) {
                     .bg(BG)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(
-                &app.input_buffer,
-                Style::default().fg(BRIGHT_GREEN).bg(BG),
-            ),
-            Span::styled(
-                "\u{2588}",
-                Style::default().fg(GREEN).bg(BG),
-            ),
+            Span::styled(&app.input_buffer, Style::default().fg(BRIGHT_GREEN).bg(BG)),
+            Span::styled("\u{2588}", Style::default().fg(GREEN).bg(BG)),
         ]),
         InputMode::NewFile => Line::from(vec![
             Span::styled(
@@ -383,14 +362,8 @@ fn draw_status_bar(f: &mut Frame, app: &App, area: Rect) {
                     .bg(BG)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(
-                &app.input_buffer,
-                Style::default().fg(BRIGHT_GREEN).bg(BG),
-            ),
-            Span::styled(
-                "\u{2588}",
-                Style::default().fg(GREEN).bg(BG),
-            ),
+            Span::styled(&app.input_buffer, Style::default().fg(BRIGHT_GREEN).bg(BG)),
+            Span::styled("\u{2588}", Style::default().fg(GREEN).bg(BG)),
         ]),
         InputMode::NewDir => Line::from(vec![
             Span::styled(
@@ -400,14 +373,8 @@ fn draw_status_bar(f: &mut Frame, app: &App, area: Rect) {
                     .bg(BG)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(
-                &app.input_buffer,
-                Style::default().fg(BRIGHT_GREEN).bg(BG),
-            ),
-            Span::styled(
-                "\u{2588}",
-                Style::default().fg(GREEN).bg(BG),
-            ),
+            Span::styled(&app.input_buffer, Style::default().fg(BRIGHT_GREEN).bg(BG)),
+            Span::styled("\u{2588}", Style::default().fg(GREEN).bg(BG)),
         ]),
         InputMode::ConfirmDelete => Line::from(Span::styled(
             format!(" {}", app.status_msg),

@@ -24,7 +24,9 @@ impl FileEntry {
         let is_hidden = name.starts_with('.');
         let symlink_meta = fs::symlink_metadata(path).ok()?;
         let is_symlink = symlink_meta.file_type().is_symlink();
-        let meta = fs::metadata(path).ok().unwrap_or_else(|| symlink_meta.clone());
+        let meta = fs::metadata(path)
+            .ok()
+            .unwrap_or_else(|| symlink_meta.clone());
         let is_dir = meta.is_dir();
         let permissions = meta.permissions().mode();
         let is_executable = !is_dir && (permissions & 0o111 != 0);
@@ -170,4 +172,118 @@ pub fn sort_entries(entries: &mut [FileEntry], mode: SortMode) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Build a synthetic FileEntry without touching the filesystem.
+    fn entry(name: &str, is_dir: bool, size: u64, permissions: u32) -> FileEntry {
+        FileEntry {
+            name: name.to_string(),
+            path: PathBuf::from(name),
+            is_dir,
+            is_symlink: false,
+            is_executable: permissions & 0o111 != 0,
+            is_hidden: name.starts_with('.'),
+            size,
+            modified: None,
+            permissions,
+            owner_uid: 0,
+        }
+    }
+
+    #[test]
+    fn format_size_units() {
+        assert_eq!(entry("a", false, 0, 0).format_size(), "0B");
+        assert_eq!(entry("a", false, 512, 0).format_size(), "512B");
+        assert_eq!(entry("a", false, 1024, 0).format_size(), "1.0K");
+        assert_eq!(entry("a", false, 1536, 0).format_size(), "1.5K");
+        assert_eq!(entry("a", false, 1024 * 1024, 0).format_size(), "1.0M");
+        assert_eq!(
+            entry("a", false, 1024 * 1024 * 1024, 0).format_size(),
+            "1.0G"
+        );
+    }
+
+    #[test]
+    fn format_size_dir_is_marker() {
+        assert_eq!(entry("d", true, 0, 0).format_size(), "<DIR>");
+    }
+
+    #[test]
+    fn format_permissions_rwx() {
+        // -rwxr-xr-x
+        assert_eq!(
+            entry("f", false, 0, 0o755).format_permissions(),
+            "-rwxr-xr-x"
+        );
+        // -rw-r--r--
+        assert_eq!(
+            entry("f", false, 0, 0o644).format_permissions(),
+            "-rw-r--r--"
+        );
+        // d on directory
+        assert_eq!(
+            entry("d", true, 0, 0o755).format_permissions(),
+            "drwxr-xr-x"
+        );
+    }
+
+    #[test]
+    fn type_indicator_variants() {
+        assert_eq!(entry("d", true, 0, 0).type_indicator(), " /");
+        assert_eq!(entry("x", false, 0, 0o755).type_indicator(), " *");
+        assert_eq!(entry("f", false, 0, 0o644).type_indicator(), "  ");
+        let mut link = entry("l", false, 0, 0);
+        link.is_symlink = true;
+        assert_eq!(link.type_indicator(), "~>");
+    }
+
+    #[test]
+    fn sort_mode_cycles_and_labels() {
+        assert_eq!(SortMode::Name.next(), SortMode::Size);
+        assert_eq!(SortMode::Size.next(), SortMode::Date);
+        assert_eq!(SortMode::Date.next(), SortMode::Type);
+        assert_eq!(SortMode::Type.next(), SortMode::Name);
+        assert_eq!(SortMode::Name.label(), "Name");
+        assert_eq!(SortMode::Type.label(), "Type");
+    }
+
+    #[test]
+    fn sort_keeps_dirs_before_files() {
+        let mut v = vec![
+            entry("zzz_file", false, 10, 0o644),
+            entry("aaa_dir", true, 0, 0o755),
+            entry("mmm_file", false, 20, 0o644),
+        ];
+        sort_entries(&mut v, SortMode::Name);
+        assert!(v[0].is_dir, "directory must sort first");
+        assert_eq!(v[0].name, "aaa_dir");
+    }
+
+    #[test]
+    fn sort_by_name_is_case_insensitive() {
+        let mut v = vec![
+            entry("Banana", false, 1, 0o644),
+            entry("apple", false, 1, 0o644),
+            entry("Cherry", false, 1, 0o644),
+        ];
+        sort_entries(&mut v, SortMode::Name);
+        let names: Vec<&str> = v.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, vec!["apple", "Banana", "Cherry"]);
+    }
+
+    #[test]
+    fn sort_by_size_is_descending() {
+        let mut v = vec![
+            entry("small", false, 1, 0o644),
+            entry("big", false, 100, 0o644),
+            entry("mid", false, 50, 0o644),
+        ];
+        sort_entries(&mut v, SortMode::Size);
+        let names: Vec<&str> = v.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, vec!["big", "mid", "small"]);
+    }
 }
