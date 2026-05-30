@@ -119,7 +119,11 @@ pub fn file_preview(path: &Path, max_lines: usize) -> Vec<String> {
 
     // Text preview
     let text = String::from_utf8_lossy(&data);
-    let mut lines: Vec<String> = text.lines().take(max_lines).map(|l| l.to_string()).collect();
+    let mut lines: Vec<String> = text
+        .lines()
+        .take(max_lines)
+        .map(|l| l.to_string())
+        .collect();
     let total_lines = text.lines().count();
     if total_lines > max_lines {
         lines.push(format!("... ({} more lines)", total_lines - max_lines));
@@ -196,7 +200,13 @@ fn hex_preview(data: &[u8]) -> Vec<String> {
         let hex: Vec<String> = chunk.iter().map(|b| format!("{:02x}", b)).collect();
         let ascii: String = chunk
             .iter()
-            .map(|&b| if (0x20..=0x7E).contains(&b) { b as char } else { '.' })
+            .map(|&b| {
+                if (0x20..=0x7E).contains(&b) {
+                    b as char
+                } else {
+                    '.'
+                }
+            })
             .collect();
         let hex_str = if hex.len() == 16 {
             format!("{} {}", hex[..8].join(" "), hex[8..].join(" "))
@@ -208,11 +218,7 @@ fn hex_preview(data: &[u8]) -> Vec<String> {
                 " ".repeat((16 - hex.len()) * 3)
             )
         } else {
-            format!(
-                "{}{}",
-                hex.join(" "),
-                " ".repeat((16 - hex.len()) * 3 + 1)
-            )
+            format!("{}{}", hex.join(" "), " ".repeat((16 - hex.len()) * 3 + 1))
         };
         lines.push(format!("{:08x}  {}  |{}|", offset, hex_str, ascii));
     }
@@ -233,5 +239,81 @@ fn format_bytes(size: u64) -> String {
         format!("{:.1} MB", size as f64 / (1024.0 * 1024.0))
     } else {
         format!("{:.1} GB", size as f64 / (1024.0 * 1024.0 * 1024.0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    /// Create a unique scratch directory under the system temp dir.
+    fn scratch() -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("phosphor-fm-test-{}", nanos));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn format_bytes_units() {
+        assert_eq!(format_bytes(0), "0 B");
+        assert_eq!(format_bytes(1023), "1023 B");
+        assert_eq!(format_bytes(1024), "1.0 KB");
+        assert_eq!(format_bytes(1024 * 1024), "1.0 MB");
+        assert_eq!(format_bytes(1024 * 1024 * 1024), "1.0 GB");
+    }
+
+    #[test]
+    fn copy_then_delete_file() {
+        let dir = scratch();
+        let src = dir.join("src.txt");
+        fs::write(&src, b"hello").unwrap();
+        let dest_dir = dir.join("dest");
+        fs::create_dir_all(&dest_dir).unwrap();
+
+        copy_entry(&src, &dest_dir).unwrap();
+        let copied = dest_dir.join("src.txt");
+        assert!(copied.exists());
+        assert_eq!(fs::read(&copied).unwrap(), b"hello");
+        // Original still present after copy.
+        assert!(src.exists());
+
+        delete_entry(&src).unwrap();
+        assert!(!src.exists());
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn rename_changes_name() {
+        let dir = scratch();
+        let src = dir.join("old.txt");
+        fs::write(&src, b"x").unwrap();
+
+        let new_path = rename_entry(&src, "new.txt").unwrap();
+        assert_eq!(new_path, dir.join("new.txt"));
+        assert!(new_path.exists());
+        assert!(!src.exists());
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn move_relocates_file() {
+        let dir = scratch();
+        let src = dir.join("m.txt");
+        fs::write(&src, b"data").unwrap();
+        let dest_dir = dir.join("target");
+        fs::create_dir_all(&dest_dir).unwrap();
+
+        move_entry(&src, &dest_dir).unwrap();
+        assert!(!src.exists());
+        assert_eq!(fs::read(dest_dir.join("m.txt")).unwrap(), b"data");
+
+        fs::remove_dir_all(&dir).ok();
     }
 }
